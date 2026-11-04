@@ -1,0 +1,31 @@
+.DS_Store
+
+# license files and secrets
+minimal-license*.json
+.env*
+*.pw
+*.bak
+
+# downloaded binaries, schema and sample configs (get them from the license portal)
+/downloads/
+/Relay/
+/minimal/
+
+# local run: keep only the scripts (configs hold server keys and the DB password)
+local/*
+!local/*.sh
+
+# compose: fetched binaries and everything setup.sh generates
+compose/*/bin/
+compose/config/
+compose/license/
+compose/schema/
+compose/.env
+compose/.mcp-proto-state.json
+
+# python bytecode
+__pycache__/
+*.pyc
+
+# release build output
+dist/

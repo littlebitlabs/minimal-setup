@@ -1,0 +1,18 @@
+[Unit]
+Description=Minimal Relay (license handshake and usage)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=minimal
+Group=minimal
+EnvironmentFile=/etc/minimal/license.env
+ExecStart=/opt/minimal/relay -c /etc/minimal/relay.yml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,65 @@
+# Minimal + Relay + Postgres. Run ./setup.sh and ./fetch-binaries.sh first (see guides/compose.md).
+# Only Minimal's port is published. Relay and Postgres are reachable inside the compose network only.
+name: minimal-setup
+
+services:
+  postgres:
+    build: ./postgres
+    restart: unless-stopped
+    command: postgres -c shared_preload_libraries=pg_cron -c cron.database_name=minimal
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./setup.sh first}
+      MINIMALIST_PASSWORD: ${MINIMALIST_PASSWORD:?run ./setup.sh first}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - type: bind
+        source: ./schema/postgres.sql
+        target: /schema/postgres.sql
+        read_only: true
+        bind: { create_host_path: false }   # a missing file is an error (run ./fetch-binaries.sh), not a new folder
+    healthcheck:
+      # TCP on 127.0.0.1 answers only after the one-time init has finished
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d minimal"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  relay:
+    build: ./relay
+    restart: unless-stopped
+    environment:
+      LICENSE_SECRET: ${LICENSE_SECRET:?run ./setup.sh first}
+    volumes:
+      - ./config/relay.yml:/etc/minimal/relay.yml:ro
+      - ./license/license.json:/license/license.json:ro
+    healthcheck:
+      # Relay has no health endpoint: any HTTP answer (even 404) means it is up
+      test: ["CMD", "curl", "-sS", "-m", "2", "-o", "/dev/null", "http://127.0.0.1:3099/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 60s
+
+  minimal:
+    build: ./minimal
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      relay: { condition: service_healthy }
+    environment:
+      LICENSE_SECRET: ${LICENSE_SECRET:?run ./setup.sh first}
+      MINIMAL_ENCRYPTION_KEY: ${MINIMAL_ENCRYPTION_KEY:?run ./setup.sh first}
+    volumes:
+      - ./config/minimal.yml:/etc/minimal/minimal.yml:ro
+      - ./license/license.json:/license/license.json:ro
+    ports:
+      - "${MINIMAL_BIND:-127.0.0.1}:${MINIMAL_PORT:-3045}:3045"
+      - "${MCP_BIND:-127.0.0.1}:${MCP_PORT:-3046}:3046"   # the MCP server; its own bind address, so opening Minimal does not open MCP
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3045/minimal/proof/v1/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+volumes:
+  pgdata:

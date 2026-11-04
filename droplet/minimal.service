@@ -1,0 +1,20 @@
+[Unit]
+Description=Minimal API server
+After=network-online.target postgresql@16-main.service minimal-relay.service
+Wants=network-online.target minimal-relay.service
+Requires=postgresql@16-main.service
+
+[Service]
+User=minimal
+Group=minimal
+EnvironmentFile=/etc/minimal/license.env
+EnvironmentFile=/etc/minimal/minimal.env
+ExecStart=/opt/minimal/minimal -c /etc/minimal/minimal.yml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

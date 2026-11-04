@@ -1,0 +1,4 @@
+# GitHub's language bar: the config templates are YAML, and the tests and samples are not the product
+compose/templates/*.tpl linguist-language=YAML
+compose/tests/** linguist-documentation
+agent-skills/** linguist-generated
