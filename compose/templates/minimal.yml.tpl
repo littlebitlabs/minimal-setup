@@ -88,8 +88,9 @@ access_token:
   retain_dead_days: 30
   sweep_interval_secs: 86400
 agent_identity:
-  mcp_prefix: "mcp:"
+  mcp_prefix: ""            # empty: user ids need no prefix
   m2m_prefix: "m2m:"
+  allow_no_prefix: true     # required with an empty prefix: every access token is then admitted on the MCP port
 relay_server:
   url: http://relay:3099
   slug: __SLUG__

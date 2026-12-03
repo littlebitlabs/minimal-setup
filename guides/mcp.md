@@ -1,6 +1,6 @@
 # MCP on the compose stack: connect, test and use it
 
-One script and two headers stand between your running stack and an AI agent that can list your tables, read exactly the rows its role allows, and build APIs: **115 tools**, governed like any other caller, every call recorded. This guide creates the access token, proves the connection with two `curl` commands, and then walks what the tools can do — data, governance, sample code modules, and the Custom API definitions that run them. This is **case 7 of 7** in the [setup table](../README.md#choose-your-setup); it needs a running Docker setup (case 2, 5 or 6).
+One script and two headers stand between your running stack and an AI agent that can list your tables, read exactly the rows its role allows, and build APIs: **116 tools**, governed like any other caller, every call recorded. This guide creates the access token, proves the connection with two `curl` commands, and then walks what the tools can do — data, governance, sample code modules, and the Custom API definitions that run them. This is **case 7 of 7** in the [setup table](../README.md#choose-your-setup); it needs a running Docker setup (case 2, 5 or 6).
 
 MCP (Model Context Protocol) lets an AI agent use Minimal's tools: read and write tables, build Custom APIs, manage modules. It needs an access token. It needs no model key: the key belongs to the AI client.
 
@@ -53,7 +53,7 @@ curl -X POST http://127.0.0.1:3046/minimal/mcp/rpc/v1 \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-- The first answers `{"listener":"mcp","status":"ok"}`. The second lists **115 tools**.
+- The first answers `{"listener":"mcp","status":"ok"}`. The second lists **116 tools** (Minimal `0.69.2`).
 - There are no `#` comments in these blocks on purpose: interactive zsh does not treat `#` as a comment, so a pasted comment becomes curl arguments and fails with `URL rejected`.
 
 - **Another MCP client** takes the same URL and two headers. `claude mcp add --transport http minimal-local http://127.0.0.1:3046/minimal/mcp/rpc/v1 --header "LB-Access-Token: <token>" --header "X-Session-Id: <session id>"` is the form the pitstop project prints **(not tested: adding a server changes that client's configuration)**.
@@ -85,7 +85,7 @@ Then on the MCP URL:
 | Step | Call | Result |
 |---|---|---|
 | Handshake | `initialize` | 200, the server's instructions |
-| Tools | `tools/list` | 200, **115 tools** |
+| Tools | `tools/list` | 200, **116 tools** |
 | Session | `tools/call` `start_ai_session` with `{name, context}` | 200, a `session_id` |
 
 A tool call without `X-Session-Id` is refused with an `isError` result that names the tool to call first.
@@ -196,6 +196,7 @@ Sign in to Studio as `sys:provisioner-01` and these appear under Organizations:
 ## 11. Things to know
 
 - **The MCP port is loopback only by default.** Its health route needs no credential, so do not publish it to the internet. If you must, set `MCP_BIND` and add a firewall rule for 3046 like the one for 3045 in `guides/compose.md` section 4c: Docker bypasses `ufw` **(not tested for 3046)**.
+- **A user id needs no `mcp:` prefix.** `setup.sh` writes `mcp_prefix: ""` and `allow_no_prefix: true` under `agent_identity`; both are needed, because Minimal does not start with an empty prefix alone. **Know what this opens:** every access token gets into the MCP port, a person's ordinary token included, and the space's MCP switch is the one control over who uses it. To admit only `mcp:` ids, set `mcp_prefix: "mcp:"` and `allow_no_prefix: false` in `config/minimal.yml`, then `docker compose up -d --force-recreate minimal`. A stack set up earlier keeps its old `config/minimal.yml`: edit it there to drop the prefix. Tested on 2026-12-03 with Minimal `0.69.2`.
 - **The token is a password.** It lasts 7 days. Anyone who has it and can reach the port can use the tools the role allows. Mint a short one for a client and keep the state file private.
 - **Plain HTTP.** Fine on loopback; across a network, tunnel it.
 - **A model key never goes into Minimal.** See section 9.
@@ -210,6 +211,7 @@ These are the server's own rules, discovered by breaking them; the error texts a
 | The health URL does not answer | MCP is off in the config, or 3046 is not published | Check `mcp.enabled: true` in `config/minimal.yml` and `docker compose ps` for `127.0.0.1:3046->3046` (section 2) |
 | `401 this endpoint requires an access token: send LB-Access-Token` | No token, or it expired | Send the header; mint a new token (the script does when the state file has none) |
 | `FileNotFoundError: ... .mcp-proto-state.json` | The token was never created (the file is git-ignored, a fresh clone has none), or you are in `compose/` and the path doubles up | From the repo root: `python3 compose/tests/mcp-proto.py` (section 1) |
+| `403 this access token's owner is not an MCP identity` | `config/minimal.yml` still has `mcp_prefix: "mcp:"`, and the token's user id lacks it | See section 11 |
 | A tool answers `isError` and names another tool | No `X-Session-Id` | Call `start_ai_session`, send its `session_id` as `X-Session-Id` |
 | `403 insufficient permissions … got [admin]` on a table | A new table is locked | Section 6: assign a template and unlock the verbs |
 | `missing properties: ["page_size"]` | `auto_read_rows` needs both paging fields | Add `page_size` |
@@ -234,3 +236,4 @@ These are the server's own rules, discovered by breaking them; the error texts a
 **Tested on:** the Docker setup on a Mac (case 2 of [guides/compose.md](compose.md); Minimal on port 13045, MCP on 3046).
 **Versions:** Minimal `v0.62.13-2-g2b26815`, Relay `v0.2.3`, Postgres 18.
 **Last tested:** 2026-11-01. Every command below was run on that Mac; anything that was not run, including MCP on a remote server, is marked **(not tested)**.
+**Since then, on 2026-12-03:** the test script and the token prefix settings were run with Minimal `v0.69.2` and Relay `v0.2.4`, which offer 116 tools.

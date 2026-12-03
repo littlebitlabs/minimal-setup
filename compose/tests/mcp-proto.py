@@ -132,6 +132,9 @@ def provision(st):
             "database": [{"host_details": [{"host": "postgres", "port": "5432"}], "username": "mcpsample", "password": st["sample_db_pw"],
                           "db_name": "mcpsampledb", "db_type": "postgres", "ssl_mode": "disable"}],
             "project_read_roles": "power,ops", "project_write_roles": "admin", "project_delete_roles": "power"}, "usr001", {"X-Org-Id": O}),
+        # definitions that use the project's registered database login need a role in schema_write_roles
+        ("ddl_roles", "PATCH", "/minimal/system/api/v1/project/ddl/roles", {"org_id": O, "project_id": P, "schema_write_roles": "admin"},
+            "sys:provisioner-01", {"X-Org-Id": O, "X-Project-Id": P}),
         ("space", "POST", "/minimal/system/api/v1/space", [{
             "space_id": S, "org_id": O, "project_id": P, "name": "dev", "description": "MCP test space", "email": "mcp-test@example.com"}],
             "usr001", {"X-Org-Id": O, "X-Project-Id": P}),

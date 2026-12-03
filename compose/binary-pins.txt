@@ -1,9 +1,9 @@
 # component version platform registry-filename sha256-of-the-file (a tarball for the binaries, the .sql file for the schema)
 # The registry is not a trust root: fetch-binaries.sh discards any download that does not match its line here.
-# Relay hashes match the pins in the pitstop project. Minimal tarballs hold the same binary as the portal download (checked against the portal checksums-sha256.txt).
-minimal 0.62.13-2-g2b26815 linux-amd64 minimal-v0.62.13-2-g2b26815-linux-x64.tar.gz fbf8a60ecad7c17d49ca0ec2eccae185ccc0da21d6e7406c41ebb0faf8184c5e
-minimal 0.62.13-2-g2b26815 linux-arm64 minimal-v0.62.13-2-g2b26815-linux-arm64.tar.gz d6bd4d78370a81010c6ab58ba15cf4ec7f82f4fa0cfc30143c55c518b6284e5f
-relay 0.2.3 linux-amd64 relay-v0.2.3-linux-x64.tar.gz 3a9303c9031799809fbcec2c834827262ea7022e41b3f357dd47154455a8c30e
-relay 0.2.3 linux-arm64 relay-v0.2.3-linux-arm64.tar.gz 2a4edebcfb9c0b7b76545452eef6471b476ab3fc61d5e2f642d1e33d6945b8a9
-# The schema is one plain file for every platform. It is byte-identical to postgres.sql from the portal's minimal-db download, and it must match the pinned Minimal version.
-minimal-schema 0.62.13 any minimal-schema-v0.62.13-postgres.sql dbc5ef42adcedaf55c4e5a039b428eae38b9bc5b80c841285f0efee24b0509a1
+# Each hash matched both the registry's file list and the release build file (checked 2026-12-03).
+minimal 0.69.2 linux-amd64 minimal-v0.69.2-linux-x64.tar.gz a4121c38ae8b1a5131919b5aecf86936139e0eb19bb6981fbd97c800c7bbb66d
+minimal 0.69.2 linux-arm64 minimal-v0.69.2-linux-arm64.tar.gz 536b3dc94ec3d8256c99d13016bae43ff1f7626dd4e440176299303f833fdfb6
+relay 0.2.4 linux-amd64 relay-v0.2.4-linux-x64.tar.gz 4f941b5119d5befb402977df12ba88d9dca1463552cf3661ca8fb39eec17141c
+relay 0.2.4 linux-arm64 relay-v0.2.4-linux-arm64.tar.gz daaec416958acf685e97d0c757d01d9aa5e18935f3b00ced92cbd2fd02b75d2d
+# The schema is one plain file for every platform. It is database/postgres.sql from the release's database.zip, and it must match the pinned Minimal version.
+minimal-schema 0.69.2 any minimal-schema-v0.69.2-postgres.sql 7a91c2dfcc70759a5867b08f8d9db8cfc33a897e3bde94aa7d1f8af1fe180a71

@@ -1,6 +1,14 @@
+<a href="https://littlebitlabs.com"><img src="assets/littlebit-logo.png" alt="Littlebit Labs" width="120"></a>
+
 # Minimal setup
 
 Your data already lives in a database. [Minimal](https://littlebitlabs.com) turns it into a governed API platform: point it at your tables and you get REST endpoints you didn't have to write, permissions per table and per verb, an audit trail of every call — and an MCP server, so AI agents can work with the same data under the same rules. This repository is the shortest tested path to running it yourself: three containers, five commands, about ten minutes. Every command in it was run before it was written down; the few that weren't are marked **(not tested)**.
+
+## Demo
+
+[![Minimal setup demo](https://img.youtube.com/vi/IcEju2D_gfY/maxresdefault.jpg)](https://youtu.be/IcEju2D_gfY)
+
+Click the image to watch on YouTube.
 
 ## Quick start
 
@@ -59,7 +67,7 @@ The long form — ports, the server recipes, Studio, troubleshooting — is [gui
 
 ## Give an AI agent the keys
 
-Minimal's MCP server offers an agent **115 tools** — read and write tables, govern them, build APIs — under exactly the permissions its token carries, with every call recorded. The token does not exist until you create one. From the repo root (the quick start left you in `compose/`):
+Minimal's MCP server offers an agent **116 tools** — read and write tables, govern them, build APIs — under exactly the permissions its token carries, with every call recorded. The token does not exist until you create one. From the repo root (the quick start left you in `compose/`):
 
 ```bash
 cd ..
@@ -95,7 +103,7 @@ A "remote server" is a Linux server you can SSH into. The guides were tested on 
 Each release is also published as a checksummed tarball on the Littlebit Labs artifacts registry. Set `V` to the version you want; the newest one is listed on the [package page](https://artifacts.littlebitlabs.com/littlebitlabs/-/packages/generic/minimal-setup/latest).
 
 ```bash
-V=0.2.1
+V=0.3.0
 R=https://artifacts.littlebitlabs.com/api/packages/littlebitlabs/generic/minimal-setup/$V
 curl -fsSLO $R/minimal-setup-v$V.tar.gz && curl -fsSLO $R/SHA256SUMS
 shasum -a 256 -c SHA256SUMS && tar xzf minimal-setup-v$V.tar.gz && cd minimal-setup/compose
@@ -107,7 +115,8 @@ Then continue with the quick start above from `./setup.sh`. On Linux use `sha256
 
 - Everything speaks plain HTTP. Behind loopback on one machine that is fine; across a network, use the SSH tunnel — and before opening a port to the world, read [guides/compose.md](guides/compose.md) section 4c: Docker publishes ports through its own firewall rules, so `ufw` alone does not restrict them.
 - A trial license from the portal is for evaluation, not for serving production traffic.
-- Tested with Minimal `v0.62.13-2-g2b26815` and Relay `v0.2.3`, on a Mac (Apple Silicon) and on Ubuntu 24.04 (x86-64). Other versions and platforms may differ.
+- The Docker setup was tested with Minimal `v0.69.2` and Relay `v0.2.4` on a Mac (Apple Silicon): linux-arm64, and linux-amd64 under emulation. With these versions it has **not** been run on a Linux server.
+- The server guides and the guides without Docker were last tested with Minimal `v0.62.13` and Relay `v0.2.3`, on a Mac and on Ubuntu 24.04 (x86-64). Other versions and platforms may differ.
 - MCP through an SSH tunnel, and the agent setup skill end to end, are **(not tested)**.
 - Something broken or unclear? Open a GitHub issue; for security problems, follow [SECURITY.md](SECURITY.md).
 
@@ -121,6 +130,7 @@ Then continue with the quick start above from `./setup.sh`. On Linux use `sha256
 | `agent-skills/` | The same skill in the file format of 13 coding agents, with a README saying where each file goes. Generated from the skill: do not edit by hand |
 | `local/` | Scripts for the Mac setup without Docker ([guides/mac.md](guides/mac.md)) |
 | `droplet/` | Scripts and service files for the server setup without Docker ([guides/droplet.md](guides/droplet.md)) |
+| `assets/` | The Littlebit Labs logo shown at the top of this page. It is a trademark: [NOTICE.md](NOTICE.md) says this repo gives no rights to it |
 | `CHANGELOG.md` | What changed in each release |
 | `NOTICE.md`, `SECURITY.md` | The terms that apply and what this repo does not license; how to report a security problem |
 

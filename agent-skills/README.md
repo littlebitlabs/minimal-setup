@@ -1,6 +1,6 @@
-<!-- generated from minimal-setup-SKILL.md v0.2.2 at release build; edit that file, not this one -->
+<!-- generated from minimal-setup-SKILL.md v0.3.0 at release build; edit that file, not this one -->
 
-# Setup skill for AI coding agents: one procedure, every agent's format (v0.2.2)
+# Setup skill for AI coding agents: one procedure, every agent's format (v0.3.0)
 
 Give your agent the setup procedure for this repository. Copy the file for your agent into the project where the install will run, at the path in the middle column; most agents load that path on their own. Every file carries the same procedure, generated from [`minimal-setup-SKILL.md`](../minimal-setup-SKILL.md) at the root of this repository.
 

@@ -289,7 +289,13 @@ docker compose down -v              # also delete the database. Only for a fresh
 
 - **Data and the encryption key go together.** The database is encrypted with `MINIMAL_ENCRYPTION_KEY` from `.env`. Back up `.env`. If you delete `.env` and keep the volume, the stored data cannot be read.
 - **Start over completely:** `docker compose down -v`, delete `.env`, `config/`, `license/`, `schema/`, then run `setup.sh` again.
-- **Upgrade the binaries:** change the version and checksum in `binary-pins.txt`, delete `minimal/bin` and `relay/bin`, run `./fetch-binaries.sh`, then `docker compose up -d --build`. The `minimal-schema` line must match the Minimal version. An existing database is not migrated by this: the schema is loaded only into an empty volume.
+- **Upgrade the binaries:** change the version and checksum in `binary-pins.txt`, delete `minimal/bin`, `relay/bin` and `schema/postgres.sql`, run `./fetch-binaries.sh`, then `docker compose up -d --build`. The `minimal-schema` line must match the Minimal version.
+- **Upgrade an existing database** before that last `up` command. The schema is loaded only into an empty volume, and Minimal runs no migrations when it starts. For `0.69.2`:
+  1. Download `https://artifacts.littlebitlabs.com/api/packages/littlebitlabs/generic/minimal-schema/0.69.2/minimal-schema-v0.69.2-upgrade.zip`, check that its SHA-256 is `a64a6d2e9e69aa76c61ac5ebddfce368df28db6bf97ab5ef9c073852cda8d1ba`, and unzip it.
+  2. `docker compose stop minimal`
+  3. Run each file for a release after yours, in version order (`upgrade/README.md` explains). From `0.62.13` that is `v0.63.1`, `v0.64.1`, `v0.65.1` and `v0.67.1`: `docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U minimalist -d minimal < upgrade/postgres/v0.63.1.sql`
+  4. `docker compose up -d --build`
+- **After upgrading from `0.62.13`:** existing definitions keep running, but creating or editing one that uses the project's own database login answers `403` until the project has `schema_write_roles`. A `sys:` provisioning user sets it with `PATCH /minimal/system/api/v1/project/ddl/roles` and `{"org_id", "project_id", "schema_write_roles": "admin"}`.
 
 ## 6. Things to know
 
@@ -300,7 +306,7 @@ docker compose down -v              # also delete the database. Only for a fresh
 - **The `postgres` superuser password** (`POSTGRES_PASSWORD` in `.env`) is for you. Minimal connects as `minimalist`.
 - **`docker kill` is not restarted.** Docker treats it as a manual stop. A real crash is.
 - **Trial license until 2026-12-24**, as in the other guides. Relay must run from an address on your **Relay access** list in the license portal ([README](../README.md#before-you-start-allow-your-address)). It worked from the test Mac and from the first test droplet with nothing added, probably because those addresses were already listed; on a second, new droplet Relay exited at start with a 403 until its address was added (see Troubleshooting).
-- **Not tested:** amd64 images on an Apple Silicon Mac (emulation), a reboot of the Mac, a connection from a second outside IP, TLS.
+- **Not tested:** a reboot of the Mac, a connection from a second outside IP, TLS.
 
 ## 6b. Config: what differs from the vendor's `config.yml`
 
@@ -317,6 +323,7 @@ docker compose down -v              # also delete the database. Only for a fresh
 | `relay_server.url`, `slug`, `license_file` | `localhost:3099`, `acmelabs`, a sample path | `http://relay:3099`, your slug, `/license/license.json` | the compose service and the mounted license |
 | `mcp.enabled` | `false` | **`true`** | MCP is on by default |
 | `mcp.service.host` | `127.0.0.1` | `0.0.0.0` | reachable through the published port (inside a container) |
+| `agent_identity.mcp_prefix`, `allow_no_prefix` | `mcp:`, `false` | `""`, `true` | user ids need no `mcp:` prefix. Every access token is then admitted on the MCP port ([mcp.md](mcp.md) section 11) |
 
 Relay's config differs the same way: its own server key, `license_server.url` set to `https://relay.license.littlebitlabs.com`, your slug, `/license/license.json`.
 
@@ -364,3 +371,4 @@ Every row in this table happened on a real machine during testing. The cause col
 - a remote Ubuntu 24.04 server (x86-64, a DigitalOcean droplet): Docker 29.1.3 (`docker.io`), Compose 2.40.3 (`docker-compose-v2`), linux-amd64 binaries
 **Versions on both:** Minimal `v0.62.13-2-g2b26815`, Relay `v0.2.3`, Postgres `18.6`, pgvector `0.8.7`, pg_cron `1.6`, schema `v0.62.13`.
 **Last tested:** 2026-11-01. Each section was run on the machine it names (the Mac for case 2, the server for cases 5 and 6); anything that was not run is marked **(not tested)**.
+**Since then, on 2026-12-03:** Minimal `v0.69.2`, Relay `v0.2.4`, schema `v0.69.2`, on the Mac only. linux-arm64: a fresh install, an upgrade from `v0.62.13` with data, and the MCP test script. linux-amd64 under emulation: a fresh install and the MCP test script. The server sections were not run again.

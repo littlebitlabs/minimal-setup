@@ -2,6 +2,20 @@
 
 Keep a Changelog format (https://keepachangelog.com).
 
+## [0.3.0] - 2026-12-03
+### Added
+- "Demo" section in the README: a clickable video thumbnail linking to https://youtu.be/IcEju2D_gfY.
+- The Littlebit Labs logo at the top of the README.
+### Changed
+- `compose/binary-pins.txt` pins Minimal `0.69.2`, Relay `0.2.4` and the `0.69.2` schema (were `0.62.13-2-g2b26815`, `0.2.3` and `0.62.13`).
+- **User ids no longer need the `mcp:` prefix.** The config template sets `agent_identity.mcp_prefix: ""` and `allow_no_prefix: true`. Every access token is now admitted on the MCP port, a person's ordinary token included, and the space's MCP switch is the control. Existing installs keep their own config.
+- `compose/tests/mcp-proto.py` gives its test project `schema_write_roles`, which `0.69.2` needs for the definitions stage.
+- The README, the MCP guide and the setup skill say 116 tools.
+- **Existing installs need more than the new pins.** Minimal runs no migrations at start, so the database needs the upgrade SQL for `v0.63.1`, `v0.64.1`, `v0.65.1` and `v0.67.1`, in `minimal-schema-v0.69.2-upgrade.zip` (registry package `minimal-schema` `0.69.2`). The compose guide, section 5, has the steps. Creating or editing a definition that uses the project's database login now also needs the project's `schema_write_roles`.
+- Tested on a Mac: linux-arm64 (fresh install, upgrade with data, MCP test script) and linux-amd64 under emulation (fresh install, MCP test script). Not run on a Linux server.
+### Fixed
+- The compose guide's upgrade step also deletes `schema/postgres.sql`, without which `fetch-binaries.sh` stops.
+
 ## [0.2.2] - 2026-11-03
 ### Changed
 - The repository no longer carries an open-source license. Use is governed by your Minimal license agreement with Littlebit Labs, the Terms of Service, the Privacy Policy and the Consent Notice, as for Pitstop. The README's License section and `NOTICE.md` say so, and `NOTICE.md` lists the third-party software. Releases 0.1.0 to 0.2.1 were published with the MIT License text; this release removes it.

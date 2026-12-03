@@ -1,4 +1,4 @@
-<!-- generated from minimal-setup-SKILL.md v0.2.2 at release build; edit that file, not this one -->
+<!-- generated from minimal-setup-SKILL.md v0.3.0 at release build; edit that file, not this one -->
 
 # minimal-setup
 
@@ -87,7 +87,7 @@ Tested on Ubuntu 24.04. Section 4b of `guides/compose.md` has the full commands.
 - It is on by default and listens on `127.0.0.1:3046` only. Health needs no credential: `curl http://127.0.0.1:3046/minimal/mcp/ops/v1/health` answers `{"listener":"mcp","status":"ok"}`. The RPC route without a token answers `401 this endpoint requires an access token: send LB-Access-Token`.
 - A token does not exist until `compose/tests/mcp-proto.py` has run. Ask the human first: it creates and **keeps** an org, a project, a space, a sample database `mcpsampledb`, a 7-day admin token and a session. There is no cleanup.
 - Run it from the repo root, not `compose/` (`cd ..`): `python3 compose/tests/mcp-proto.py`. It ends with `done. Everything created was kept.` and five `PASS` lines.
-- **Never read or print the token.** It is in `compose/.mcp-proto-state.json` (mode 600, git-ignored). An admin token reaches 115 tools, so it is as powerful as the server key. Tell the human to copy it themselves: `python3 -c 'import json;print(json.load(open("compose/.mcp-proto-state.json"))["token"])' | pbcopy`.
+- **Never read or print the token.** It is in `compose/.mcp-proto-state.json` (mode 600, git-ignored). An admin token reaches 116 tools, so it is as powerful as the server key. Tell the human to copy it themselves: `python3 -c 'import json;print(json.load(open("compose/.mcp-proto-state.json"))["token"])' | pbcopy`.
 - On a server keep MCP on loopback and use an SSH tunnel. `guides/mcp.md` has the connection details and the troubleshooting table.
 
 ## Failures: symptom first, then the one cause to check
