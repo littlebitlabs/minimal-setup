@@ -4,6 +4,8 @@ One script and two headers stand between your running stack and an AI agent that
 
 MCP (Model Context Protocol) lets an AI agent use Minimal's tools: read and write tables, build Custom APIs, manage modules. It needs an access token. It needs no model key: the key belongs to the AI client.
 
+![One AI agent call: token, space switch, role check, Postgres, with the refusals](../docs/architecture/minimal-setup-mcp-call.png)
+
 ## 1. Connection details
 
 **First, create the token (once).** It does not exist until the test script has run. The script creates an org, a project, a space and a 7-day MCP token, and saves them in `compose/.mcp-proto-state.json`. That file is git-ignored, so a fresh clone does not have it. Run it from the repo root with the stack up (the quick start leaves you in `compose/`: `cd ..` first):

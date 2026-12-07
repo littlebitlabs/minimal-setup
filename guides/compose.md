@@ -13,6 +13,8 @@ minimal ──► postgres :5432   database "minimal", role "minimalist"
    └──► relay :3099 ──► license server  https://relay.license.littlebitlabs.com
 ```
 
+![Minimal setup architecture: three containers on your machine, only Minimal reachable](../docs/architecture/minimal-setup-architecture.png)
+
 - Three containers in one compose project (`minimal-setup`). Only Minimal's two ports are published on the host: 3045 (the API) and 3046 (its MCP server, on by default, see section 6b). Relay and Postgres are reachable inside the compose network only.
 - Postgres data lives in the named volume `minimal-setup_pgdata`.
 - On a server, the same stack is reached through an SSH tunnel (section 4b) or by public IP, restricted to one address (section 4c).
@@ -29,6 +31,8 @@ minimal ──► postgres :5432   database "minimal", role "minimalist"
 ## 3. Steps
 
 All commands run in the `compose/` folder.
+
+![The install in five steps: license, setup.sh, fetch-binaries.sh, docker compose up, ping](../docs/architecture/minimal-setup-install-journey.png)
 
 **1. Setup (once).** It writes `.env`, `config/` and `license/`, none of which is committed:
 

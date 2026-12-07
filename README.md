@@ -14,6 +14,8 @@ Click the image to watch on YouTube.
 
 This is Docker Compose on your own machine — case 2 of the [setup table](#choose-your-setup) below, and the path to start with. You need Docker with Compose v2, `python3` and `openssl`, and a Minimal license. The license is self-service: sign in to the [license portal](https://license.littlebitlabs.com) with Google or GitHub and download your two files from **Downloads** — the license file `minimal-license-<slug>.json` and the secret file `minimal-license-secret-<slug>.json`; the `<slug>` in the names is yours.
 
+![The install in five steps: license, setup.sh, fetch-binaries.sh, docker compose up, ping](docs/architecture/minimal-setup-install-journey.png)
+
 ### Before you start: allow your address
 
 The Relay phones the Littlebit license server every time it starts, and the license server answers only addresses on your **Relay access** list. Until yours is listed, the Relay exits with `license server returned unexpected status 403` and nothing becomes ready. So, first:
@@ -48,15 +50,7 @@ Rather not type any of this yourself? The whole quick start can be handed to an 
 
 ## What just happened
 
-```
-     you / Studio / curl             AI agents (MCP)
-        127.0.0.1:3045               127.0.0.1:3046
-              └──────────┬─────────────────┘
-                      minimal
-                 │              │
-         postgres :5432     relay :3099 ──► https://relay.license.littlebitlabs.com
-         (your data)        (license heartbeat)
-```
+![Minimal setup architecture: three containers on your machine, only Minimal reachable](docs/architecture/minimal-setup-architecture.png)
 
 - **`minimal`** answers the API and the MCP server. It is the only container with published ports, both on loopback.
 - **`postgres`** (18, with pgvector and pg_cron) holds the definition store; the first start loads the schema into the empty database, and only into an empty one.
@@ -75,6 +69,8 @@ python3 compose/tests/mcp-proto.py
 ```
 
 It provisions a sample org and database, mints a 7-day token into `compose/.mcp-proto-state.json` (git-ignored, so a fresh clone does not have it), and proves every tool family against the running stack. Connection details, headers and what the tools can do: [guides/mcp.md](guides/mcp.md).
+
+![One AI agent call: token, space switch, role check, Postgres, with the refusals](docs/architecture/minimal-setup-mcp-call.png)
 
 ## Let an AI agent set it up
 
