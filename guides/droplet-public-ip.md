@@ -135,3 +135,4 @@ ssh deploy@DROPLET_IP 'sudo cp -p /etc/minimal/minimal.yml.bak /etc/minimal/mini
 **Tested on:** the server of [guides/droplet.md](droplet.md) (Ubuntu 24.04, x86-64, `ufw` 0.36.2).
 **Versions:** Minimal `v0.62.13-2-g2b26815`, Relay `v0.2.3`, Postgres `16`.
 **Last tested:** 2026-11-01 (first run 2026-10-31). Every command below was run; anything that was not is marked **(not tested)**. A client UI signed in at `http://DROPLET_IP:3045` with no tunnel and it worked.
+**Since then, on 2026-12-03:** with Minimal `0.69.2` on a fresh server: a rule for the wrong address blocked the port, the right one answered `pong`, and the other ports stayed closed. No client UI sign-in was done.

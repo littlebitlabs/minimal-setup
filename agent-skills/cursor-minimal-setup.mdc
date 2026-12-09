@@ -3,7 +3,7 @@ description: Install and verify Minimal with its license Relay and Postgres, as 
 globs: ["compose/**", "guides/**"]
 alwaysApply: false
 ---
-<!-- generated from minimal-setup-SKILL.md v0.3.0 at release build; edit that file, not this one -->
+<!-- generated from minimal-setup-SKILL.md v0.3.3 at release build; edit that file, not this one -->
 
 # Minimal setup: agent skill
 
@@ -81,6 +81,8 @@ Tested on Ubuntu 24.04. Section 4b of `guides/compose.md` has the full commands.
 5. Reach it through a tunnel the human keeps open: `ssh -N -L 23045:127.0.0.1:3045 <user>@<server>`, then ping `http://127.0.0.1:23045`.
 
 - Keep `MINIMAL_BIND=127.0.0.1` (the default). **Docker bypasses `ufw`**, so setting `0.0.0.0` opens the port to the internet whatever `ufw` says. Never do it without the firewall rule of section 4c, added first, and the human's confirmation.
+- Minimal trusts the user and role headers of anyone who reaches port 3045, so never expose that port beyond trusted callers.
+- A second copy on the same machine needs its own project name (`docker compose -p <name>`), or it replaces the first copy's containers and database.
 - Verify on the server (`sudo docker compose ps`, ping on `127.0.0.1`) and through the tunnel.
 
 ## MCP
@@ -89,6 +91,8 @@ Tested on Ubuntu 24.04. Section 4b of `guides/compose.md` has the full commands.
 - A token does not exist until `compose/tests/mcp-proto.py` has run. Ask the human first: it creates and **keeps** an org, a project, a space, a sample database `mcpsampledb`, a 7-day admin token and a session. There is no cleanup.
 - Run it from the repo root, not `compose/` (`cd ..`): `python3 compose/tests/mcp-proto.py`. It ends with `done. Everything created was kept.` and five `PASS` lines.
 - **Never read or print the token.** It is in `compose/.mcp-proto-state.json` (mode 600, git-ignored). An admin token reaches 116 tools, so it is as powerful as the server key. Tell the human to copy it themselves: `python3 -c 'import json;print(json.load(open("compose/.mcp-proto-state.json"))["token"])' | pbcopy`.
+- **Tell the human what is open:** every access token is admitted on the MCP port, a person's ordinary token included (empty `mcp_prefix`). The space's MCP switch is the one control. `guides/mcp.md` section 11 shows how to admit only `mcp:` ids.
+- On a server where `docker` needs `sudo`, run the script as `sudo python3 tests/mcp-proto.py` from the folder that holds `docker-compose.yml`. The token file then belongs to root.
 - On a server keep MCP on loopback and use an SSH tunnel. `guides/mcp.md` has the connection details and the troubleshooting table.
 
 ## Failures: symptom first, then the one cause to check

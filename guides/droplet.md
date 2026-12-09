@@ -21,14 +21,12 @@ your Mac ──ssh tunnel──► Minimal :3045 ──► Postgres :5432   (dat
 - A droplet with Ubuntu 24.04 (x86-64) and your SSH key on `root`.
 - **The droplet's public address** on the **Relay access** list in the portal (see the [README](../README.md#before-you-start-allow-your-address)). The Relay runs on the droplet, so the droplet's address is the one that counts, not your Mac's.
 - On your Mac, in the project folder (`testing-minimal/`):
-  - `minimal/minimal-v0.62.13-2-g2b26815/linux/minimal-linux-amd64`, `config.yml`, `checksums-sha256.txt`
-  - `minimal/minimal-db-v0.62.13/postgres.sql` (the same file is in the artifacts registry as package `minimal-schema` 0.62.13, see `guides/compose.md`)
+  - `minimal/config.yml`: the sample config that comes with a Minimal release (the artifacts registry does not carry it; without the two samples use the [Docker setup](compose.md))
   - `minimal-license-<slug>.json` and `minimal-license-secret-<slug>.json` (from the portal, as in the Mac guide)
-  - `Relay/build/sample/config.yml`
+  - `Relay/build/sample/config.yml`: Relay's sample config
   - `droplet/`: the two scripts and two service files (`01-setup-db.sh`, `02-install.sh`, `minimal-relay.service`, `minimal.service`)
-  - the **Linux** Relay archive (below)
-- The Relay archive: portal `https://license.littlebitlabs.com` → **Downloads** → **Linux x86-64** → **Relay v0.2.3**. Save `relay-v0.2.3-linux-x64.tar.gz` into `downloads/` (Finder works if your terminal cannot read `~/Downloads`).
-- Do not use the Mac binaries, the old `Relay/build` v0.0.3, or the portal's Minimal v0.54.3 (older than the schema).
+  - the **Linux** archives and the schema (section 3 downloads them)
+- Do not use the Mac archives or the old `Relay/build` v0.0.3.
 
 Commands run from the project folder on your Mac unless a section says "on the droplet":
 
@@ -36,18 +34,34 @@ Commands run from the project folder on your Mac unless a section says "on the d
 cd minimal-setup
 ```
 
-## 3. Check the files (on your Mac)
+## 3. Get the files and check them (on your Mac)
+
+Download Minimal `0.69.2`, Relay `0.2.4` (both Linux x86-64) and the schema into `downloads/`:
 
 ```bash
-shasum -a 256 downloads/relay-v0.2.3-linux-x64.tar.gz
-(cd minimal/minimal-v0.62.13-2-g2b26815 && shasum -a 256 -c checksums-sha256.txt)
-mkdir downloads/relay-v0.2.3-linux &&
-  tar -xzf downloads/relay-v0.2.3-linux-x64.tar.gz -C downloads/relay-v0.2.3-linux
+R=https://artifacts.littlebitlabs.com/api/packages/littlebitlabs/generic
+mkdir -p downloads && cd downloads
+curl -fsSLO $R/minimal/0.69.2/minimal-v0.69.2-linux-x64.tar.gz
+curl -fsSLO $R/relay/0.2.4/relay-v0.2.4-linux-x64.tar.gz
+curl -fsSLO $R/minimal-schema/0.69.2/minimal-schema-v0.69.2-postgres.sql
+cd ..
 ```
 
-- Expected for the archive: `3a9303c9031799809fbcec2c834827262ea7022e41b3f357dd47154455a8c30e`
-- Every line of the second command must say `OK`.
-- The archive holds `relay` and `relay.asc`. Checking the signature needs the Littlebit public key in gpg **(not tested)**.
+Check them, then unpack:
+
+```bash
+(cd downloads && shasum -a 256 minimal-v0.69.2-linux-x64.tar.gz \
+  relay-v0.2.4-linux-x64.tar.gz minimal-schema-v0.69.2-postgres.sql)
+mkdir downloads/minimal-v0.69.2-linux downloads/relay-v0.2.4-linux &&
+  tar -xzf downloads/minimal-v0.69.2-linux-x64.tar.gz -C downloads/minimal-v0.69.2-linux &&
+  tar -xzf downloads/relay-v0.2.4-linux-x64.tar.gz -C downloads/relay-v0.2.4-linux
+```
+
+- Expected from the first command, in this order. Do not use a file whose line differs:
+  - `a4121c38ae8b1a5131919b5aecf86936139e0eb19bb6981fbd97c800c7bbb66d`
+  - `4f941b5119d5befb402977df12ba88d9dca1463552cf3661ca8fb39eec17141c`
+  - `7a91c2dfcc70759a5867b08f8d9db8cfc33a897e3bde94aa7d1f8af1fe180a71`
+- Each archive holds the program and its signature (`.asc`). Checking a signature needs the Littlebit public key in gpg **(not tested)**.
 - No quarantine step: that macOS block only affects Mac downloads.
 
 ## 4. Create a sudo user (on the droplet, as root)
@@ -94,8 +108,8 @@ ssh deploy@DROPLET_IP 'sudo apt-get update -qq &&
 Copy the schema and the script, then run it:
 
 ```bash
-scp droplet/01-setup-db.sh minimal/minimal-db-v0.62.13/postgres.sql deploy@DROPLET_IP:~/
-ssh deploy@DROPLET_IP './01-setup-db.sh ~/postgres.sql'
+scp droplet/01-setup-db.sh downloads/minimal-schema-v0.69.2-postgres.sql deploy@DROPLET_IP:~/
+ssh deploy@DROPLET_IP './01-setup-db.sh ~/minimal-schema-v0.69.2-postgres.sql'
 ```
 
 - What the script does:
@@ -121,12 +135,11 @@ Stage the files on the droplet. The license secret goes through the SSH pipe str
 ```bash
 D=deploy@DROPLET_IP
 ssh $D 'rm -rf ~/stage && mkdir -m 700 ~/stage'
-scp downloads/relay-v0.2.3-linux/relay \
-    minimal/minimal-v0.62.13-2-g2b26815/linux/minimal-linux-amd64 \
-    minimal-license-<slug>.json \
+scp downloads/relay-v0.2.4-linux/relay minimal-license-<slug>.json \
     droplet/minimal-relay.service droplet/minimal.service $D:~/stage/
+scp downloads/minimal-v0.69.2-linux/minimal $D:~/stage/minimal-linux-amd64
 scp Relay/build/sample/config.yml $D:~/stage/relay-sample-config.yml
-scp minimal/minimal-v0.62.13-2-g2b26815/config.yml $D:~/stage/minimal-shipped-config.yml
+scp minimal/config.yml $D:~/stage/minimal-shipped-config.yml
 scp droplet/02-install.sh $D:~/
 python3 -c "import json
 print(json.load(open('minimal-license-secret-<slug>.json'))['LICENSE_SECRET'])" \
@@ -248,12 +261,13 @@ ssh deploy@DROPLET_IP 'sudo systemctl restart minimal-relay minimal'
 ```
 
 - Restart Relay first, then Minimal, as the commands above do.
+- **Upgrade an existing install:** Minimal runs no migrations when it starts. Stop `minimal`, run the upgrade SQL listed in [compose.md section 5](compose.md) as `minimalist`, run section 6 again (it replaces the programs and keeps configs and keys), then restart both services with the command above **(not tested)**.
 - Rebooting the droplet **(not tested)**: the units and Postgres are enabled, so everything should start by itself.
 
 ## 9. Things to know
 
 - **Relay access list:** the portal says Relay must run from an address on your Relay access list. It connected from the first test droplet with nothing added, probably because its address was already listed.
-- **Trial:** the license is a trial until 2026-12-24. You may connect production databases to evaluate, not serve production traffic. Requests count against your balance once Minimal starts.
+- **Trial:** the portal shows your license's end date. A trial may connect production databases to evaluate, not serve production traffic. Requests count against your balance once Minimal starts.
 - **Known issue, password in `ps`:** `01-setup-db.sh` passes the new database password on the `psql` command line (`create role … password '…'`), so another user on the droplet could see it in `ps` for a moment. Low risk on a one-admin droplet. A fix (not applied): send the SQL to `psql` on stdin instead.
 - **Firewall:** `ufw` was inactive until section 7b. It is now active on the tested droplet: SSH open to anyone, port 3045 open to one IP. Relay (3099) and Postgres (5432) stay on `127.0.0.1` and closed from outside (checked from the Mac). A DigitalOcean cloud firewall, if you use one, is separate and must allow 3045 too.
 - **Public Relay name:** `relay.littlebitlabs.com` is not used here. It would only matter for a Relay that other machines must reach.
@@ -265,7 +279,7 @@ ssh deploy@DROPLET_IP 'sudo systemctl restart minimal-relay minimal'
 | pgvector | 0.8.6 | 0.6.0 |
 | Run as | your user, `start.sh` | `minimal` user, systemd |
 | Secrets | `local/.env.local`, secret read by `start.sh` | `/etc/minimal/*.env` |
-| Binaries | `minimal-darwin-arm64`, Relay macOS archive | `minimal-linux-amd64`, Relay linux-x64 archive |
+| Binaries | macOS arm64 archives | linux-x64 archives |
 | Quarantine step | needed | not needed |
 
 ## 10. Troubleshooting
@@ -276,8 +290,6 @@ Problems that applied to the Mac (license errors, `encrypt_database`, Studio mes
 
 | What you see | Why | Fix |
 | --- | --- | --- |
-| `Operation not permitted` copying the Relay archive from `~/Downloads` | macOS privacy protection for the app's terminal | Copy in Finder, or from the Terminal app |
-| The copied archive is called `relay-v0.2.3-linux-x64 (1).tar.gz` | A second download of the same name | Use that name in the commands, or rename it |
 | `systemctl is-enabled` says `enabled-runtime` for `postgresql@16-main` | Ubuntu starts that cluster through `postgresql.service` | Nothing to do |
 | No `psql` password prompt problems, but `psql` over the socket as `deploy` is refused | Only the `postgres` user and `minimalist` over TCP are set up | Use `sudo -u postgres psql`, or `psql -h 127.0.0.1 -U minimalist -d minimal` with the password |
 | After setting `service.host: "0.0.0.0"`, `minimal` restarts in a loop (`activating`, `status=2/INVALIDARGUMENT`) and the journal shows only the startup banner | `strict_local_host: true` allows only loopback, and Minimal exits without a message when the address is anything else | Set `strict_local_host: false` too (section 7b, step 3) |
@@ -289,3 +301,4 @@ Problems that applied to the Mac (license errors, `encrypt_database`, Studio mes
 **Tested on:** a remote Ubuntu 24.04.5 server (x86-64, 2 vCPU, 4 GB RAM, 29 GB disk) at DigitalOcean.
 **Versions:** Minimal `v0.62.13-2-g2b26815`, Relay `v0.2.3` (linux-x64), Postgres `16.15`, pg_cron `1.6`, pgvector `0.6.0`, schema `v0.62.13`.
 **Last tested:** 2026-10-31. Every command below was run; anything that was not is marked **(not tested)**.
+**Since then, on 2026-12-03:** Minimal `0.69.2`, Relay `0.2.4` and schema `0.69.2` on a fresh Ubuntu 24.04.5 x86-64 server (1 vCPU, 2 GB): the two scripts and service files, the SSH tunnel, MCP, a service restart that kept the data. Section 3 was run as written on a Mac. The programs on the server came from the same registry archives by another route: the copy commands of sections 5 and 6 as written here were not run.
