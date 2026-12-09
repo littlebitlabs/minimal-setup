@@ -6,11 +6,12 @@
 #   MINIMAL_PORT=13045 MCP_PORT=13046 ./setup.sh ...   publish Minimal and its MCP server on other host ports
 #   MINIMAL_BIND=0.0.0.0 ./setup.sh ...    listen on every interface (plain HTTP, see the guide)
 set -eu
-cd "$(dirname "$0")"
 
 [ $# -eq 3 ] || { sed -n 's/^#   //p' "$0"; exit 1; }
-slug=$1; license=$2; secret_file=$3
-for f in "$license" "$secret_file"; do [ -f "$f" ] || { echo "FATAL: $f not found" >&2; exit 1; }; done
+# absolute path of an existing file, resolved before the cd below so relative paths work from any folder
+abs() { [ -f "$1" ] || { echo "FATAL: $1 not found" >&2; exit 1; }; echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
+slug=$1; license=$(abs "$2"); secret_file=$(abs "$3")
+cd "$(dirname "$0")"
 [ ! -e .env ] || { echo "FATAL: .env exists. It holds the encryption key: keep it, or delete it only together with the pgdata volume." >&2; exit 1; }
 
 rand_hex() { openssl rand -hex 16; }

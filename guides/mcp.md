@@ -28,9 +28,9 @@ python3 compose/tests/mcp-proto.py info
 | **Health URL** | `http://127.0.0.1:3046/minimal/mcp/ops/v1/health` (GET, needs no credential) |
 | **Port** | host port `3046` (`MCP_PORT` in `compose/.env`); inside the container it is always 3046 |
 | **Reachable from** | `127.0.0.1` only (`MCP_BIND=127.0.0.1`), so only programs on this Mac |
-| **Minimal API (Studio's Server URL)** | `http://127.0.0.1:13045` |
+| **Minimal API (Studio's Server URL)** | `http://127.0.0.1:3045` (`MINIMAL_PORT` in `compose/.env`; the test Mac stack used `13045`) |
 | **Header on every MCP call** | `LB-Access-Token: <token>` |
-| **Header on every tool except `start_ai_session` and `help`** | `X-Session-Id: <session id>`, from `start_ai_session` |
+| **Optional header** | `X-Session-Id: <session id>`, from `start_ai_session`. Without it a call runs under your standing session (section 3) |
 | **Token** | an MCP access token, 7 days. Test token: id `<token-id>`, expires 2026-11-08 |
 | **Identity and roles** | `mcp:mcp-proto-test`, role `admin` |
 | **Workspace** | org `<org-id>` (MCP Test Org), project `<project-id>` (MCP Test Project), space `<space-id>` (dev) |
@@ -58,8 +58,8 @@ curl -X POST http://127.0.0.1:3046/minimal/mcp/rpc/v1 \
 - The first answers `{"listener":"mcp","status":"ok"}`. The second lists **116 tools** (Minimal `0.69.2`).
 - There are no `#` comments in these blocks on purpose: interactive zsh does not treat `#` as a comment, so a pasted comment becomes curl arguments and fails with `URL rejected`.
 
-- **Another MCP client** takes the same URL and two headers. `claude mcp add --transport http minimal-local http://127.0.0.1:3046/minimal/mcp/rpc/v1 --header "LB-Access-Token: <token>" --header "X-Session-Id: <session id>"` is the form the pitstop project prints **(not tested: adding a server changes that client's configuration)**.
-- **On a server** (the droplet) the MCP port is loopback only. Open a tunnel and use the local end: `ssh -N -L 13046:127.0.0.1:3046 deploy@DROPLET_IP`, then `http://127.0.0.1:13046/minimal/mcp/rpc/v1` **(not tested on the droplet)**.
+- **Another MCP client** takes the same URL and the token header; the session header is optional. `claude mcp add --transport http minimal-local http://127.0.0.1:3046/minimal/mcp/rpc/v1 --header "LB-Access-Token: <token>" --header "X-Session-Id: <session id>"` is the form the pitstop project prints **(not tested: adding a server changes that client's configuration)**.
+- **On a server** (the droplet) the MCP port is loopback only. Open a tunnel and use the local end: `ssh -N -L 13046:127.0.0.1:3046 deploy@DROPLET_IP`, then `http://127.0.0.1:13046/minimal/mcp/rpc/v1`. Tested through the tunnel on 2026-12-03.
 - **Studio's AI Assistant:** on 2026-11-01 a Studio session named `Minimal Studio` was opened with this token, so Studio had been given it. The Studio settings screen was not observed, so which fields it has is not documented here (section 9).
 
 ## 2. How MCP is switched on
@@ -72,7 +72,7 @@ curl -X POST http://127.0.0.1:3046/minimal/mcp/rpc/v1 \
 
 ## 3. Get a token and a session
 
-The test script does these calls. Admin calls go to the Minimal API (`13045`) with `X-Server-Key: <server key>`, `X-User-Id`, `X-User-Roles: admin`, and the `X-Org-Id`, `X-Project-Id`, `X-Space-Id` that apply:
+The test script does these calls. Admin calls go to the Minimal API (`3045`, or your `MINIMAL_PORT`) with `X-Server-Key: <server key>`, `X-User-Id`, `X-User-Roles: admin`, and the `X-Org-Id`, `X-Project-Id`, `X-Space-Id` that apply:
 
 | Step | Call | Who | Result |
 |---|---|---|---|
@@ -90,11 +90,11 @@ Then on the MCP URL:
 | Tools | `tools/list` | 200, **116 tools** |
 | Session | `tools/call` `start_ai_session` with `{name, context}` | 200, a `session_id` |
 
-A tool call without `X-Session-Id` is refused with an `isError` result that names the tool to call first.
+On `0.69.2` a tool call without `X-Session-Id` still runs, under your **standing session**: your most recently updated active session in the project, or a new one named `standing session`. The result names it in `_meta`, as `io.littlebit/session_id`. `start_ai_session` and `help` never join one. (`0.62.13` refused such a call.)
 
 ## 4. Run the test script
 
-From the repo root, with the stack up and MCP on:
+From the repo root, with the stack up and MCP on. The script works with the Docker setup only. On a server where `docker` needs `sudo`, run it with `sudo` from the folder that holds `docker-compose.yml` (`sudo python3 tests/mcp-proto.py`). The state file then belongs to root, so read it with `sudo`.
 
 ```bash
 python3 compose/tests/mcp-proto.py                 # the whole sequence
@@ -134,7 +134,7 @@ python3 compose/tests/mcp-proto.py definitions    # the definitions that run the
 
 | Table | Rows | Holds |
 |---|---|---|
-| `employees` | 7 | name, department, salary (made by the first run) |
+| `employees` | 6 | name, department, salary (made by the first run; each re-run of the test script adds one) |
 | `departments` | 4 | Engineering, Sales, Support, Finance, with a city |
 | `customers` | 8 | name, email, city, country, tier (`bronze`, `silver`, `gold`), signup date |
 | `products` | 8 | SKU, name, category, price, stock |
@@ -178,7 +178,7 @@ Reference answers from the database, for checking an AI chat: gold customers are
 
 A model key is not a Minimal setting: the vendor config has no model or API-key field, and Minimal's own AI routes only keep sessions, turns and personas. The AI client holds the key and talks to the model. **Type the key into the client yourself. Never put it in chat, in a file in this repo, or in `.env`.**
 
-1. Sign in to Studio (Admin tab): Server URL `http://127.0.0.1:13045`, the server key, User ID `sys:provisioner-01`, roles `admin`. Without a user id the Organizations page says `missing required header`.
+1. Sign in to Studio (Admin tab): Server URL `http://127.0.0.1:3045` (your `MINIMAL_PORT`), the server key, User ID `sys:provisioner-01`, roles `admin`. Without a user id the Organizations page says `missing required header`.
 2. Pick the org, project and space from section 1 (type each id, press Go).
 3. Open the AI Assistant, enter your model key, and give it the MCP URL and token from section 1 where its settings ask for them.
 4. Ask something the sample data can answer, and compare with the reference answers in section 7.
@@ -214,7 +214,7 @@ These are the server's own rules, discovered by breaking them; the error texts a
 | `401 this endpoint requires an access token: send LB-Access-Token` | No token, or it expired | Send the header; mint a new token (the script does when the state file has none) |
 | `FileNotFoundError: ... .mcp-proto-state.json` | The token was never created (the file is git-ignored, a fresh clone has none), or you are in `compose/` and the path doubles up | From the repo root: `python3 compose/tests/mcp-proto.py` (section 1) |
 | `403 this access token's owner is not an MCP identity` | `config/minimal.yml` still has `mcp_prefix: "mcp:"`, and the token's user id lacks it | See section 11 |
-| A tool answers `isError` and names another tool | No `X-Session-Id` | Call `start_ai_session`, send its `session_id` as `X-Session-Id` |
+| Every call is refused with a recording failure naming `404` | The `X-Session-Id` you configured is a deleted session, or not yours | Remove the header |
 | `403 insufficient permissions … got [admin]` on a table | A new table is locked | Section 6: assign a template and unlock the verbs |
 | `missing properties: ["page_size"]` | `auto_read_rows` needs both paging fields | Add `page_size` |
 | `417 missing required fields: [id]` | The Auto API wants the key even for a `serial` column | Send `id` |
@@ -229,7 +229,6 @@ These are the server's own rules, discovered by breaking them; the error texts a
 ## 13. Not tested
 
 - Adding this server to another MCP client's configuration (`claude mcp add ...`), and Studio's exact MCP settings screen (you entered them yourself).
-- The droplet stack's MCP, through a tunnel.
 - Publishing the MCP port beyond loopback.
 - Deleting anything.
 
@@ -237,5 +236,5 @@ These are the server's own rules, discovered by breaking them; the error texts a
 
 **Tested on:** the Docker setup on a Mac (case 2 of [guides/compose.md](compose.md); Minimal on port 13045, MCP on 3046).
 **Versions:** Minimal `v0.62.13-2-g2b26815`, Relay `v0.2.3`, Postgres 18.
-**Last tested:** 2026-11-01. Every command below was run on that Mac; anything that was not run, including MCP on a remote server, is marked **(not tested)**.
-**Since then, on 2026-12-03:** the test script and the token prefix settings were run with Minimal `v0.69.2` and Relay `v0.2.4`, which offer 116 tools.
+**Last tested:** 2026-11-01. Every command below was run on that Mac; anything that was not run is marked **(not tested)**.
+**Since then, on 2026-12-03:** the test script and the token prefix settings were run with Minimal `v0.69.2` and Relay `v0.2.4`, which offer 116 tools. On a fresh Ubuntu 24.04.5 x86-64 server the test script passed, and MCP through an SSH tunnel did `initialize`, tools, a session, a read, an insert and `call_api`.

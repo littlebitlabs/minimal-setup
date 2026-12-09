@@ -17,6 +17,7 @@ minimal ──► postgres :5432   database "minimal", role "minimalist"
 
 - Three containers in one compose project (`minimal-setup`). Only Minimal's two ports are published on the host: 3045 (the API) and 3046 (its MCP server, on by default, see section 6b). Relay and Postgres are reachable inside the compose network only.
 - Postgres data lives in the named volume `minimal-setup_pgdata`.
+- A second copy on the same machine shares that project name and volume, and starting it replaces the first copy's containers. Give each copy its own name: `docker compose -p <name> up -d`, or `COMPOSE_PROJECT_NAME=<name>` in its `.env`.
 - On a server, the same stack is reached through an SSH tunnel (section 4b) or by public IP, restricted to one address (section 4c).
 - Config and license are mounted read-only from the host. Keys and passwords live in `compose/.env`. Nothing secret is baked into an image.
 
@@ -110,10 +111,12 @@ ssh root@DROPLET_IP 'adduser --disabled-password --gecos "" deploy &&
   chmod 440 /etc/sudoers.d/90-deploy &&
   install -d -m 700 -o deploy -g deploy /home/deploy/.ssh &&
   install -m 600 -o deploy -g deploy \
-    /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys'
+    /dev/stdin /home/deploy/.ssh/authorized_keys' < ~/.ssh/id_ed25519.pub
 ssh deploy@DROPLET_IP 'sudo apt-get update &&
   sudo apt-get install -y docker.io docker-compose-v2 rsync'
 ```
+
+- Only your own public key goes to `deploy`. Change the path if you log in with another key. Do not copy root's `authorized_keys`: it may hold other people's keys.
 
 Then:
 
@@ -156,6 +159,8 @@ Tested results on the droplet:
 | `systemctl is-enabled docker` | `enabled`. A reboot on the first droplet was not tested; it was tested on the second droplet (section 4c) |
 
 ## 4c. A remote server, reached by its public IP, no tunnel (case 6)
+
+**Read this first:** the engine trusts the user and role headers of anyone who reaches the port (section 6), so the IP rule below is the only protection. Use this case for a short test, not for shared data.
 
 Studio's Server URL becomes `http://DROPLET_IP:13045` and the server key is the Docker stack's own (`~/minimal-compose/config/minimal.yml`).
 
@@ -303,13 +308,20 @@ docker compose down -v              # also delete the database. Only for a fresh
 
 ## 6. Things to know
 
+- **Minimal trusts the identity headers.** It takes the caller's user and roles from `X-User-Id` and `X-User-Roles`, and checks the server key only on `sys:` provisioning routes. Anyone who can reach port 3045 and knows an org, project and space id can act as any user, including minting an admin access token. Keep `MINIMAL_BIND=127.0.0.1`, and put a gateway and a sign-in resolver in front of the engine for anything shared (as Pitstop and minimal-auth-resolver do).
 - **Plain HTTP.** Minimal is published on `127.0.0.1` only. To reach it from another machine, set `MINIMAL_BIND=0.0.0.0` in `.env` and run `docker compose up -d`. Then the server key and all data cross the network unencrypted. Put a TLS reverse proxy in front for anything beyond a demo **(not done)**. On a server, do not just set the bind address: Docker bypasses `ufw`, so restrict the port as in section 4c.
+- **Defaults to tighten before sharing the stack.** The shipped config favours a quick start:
+  - Access tokens never expire unless the caller sets `expires_in_days` (`access_token.default_expiry_days: 0`). Set it to 30 or 90 in `config/minimal.yml` to give every token an end date.
+  - `cors_enabled: true` answers a preflight from any website origin, with credentials allowed. Set it to `false` unless a browser app must call the API directly.
+  - Both configs run with `environment: "development"`, `debug_mode: true` and `log_level: "debug"` (the debug routes still need a key). Use `info` and `debug_mode: false` for a shared stack.
+  - Any database login can open the `minimal` database, because it is not closed to `PUBLIC`. A narrow app login cannot read the tables, but it can list them. To close it, as the `postgres` superuser: `REVOKE CONNECT ON DATABASE minimal FROM PUBLIC; GRANT CONNECT ON DATABASE minimal TO minimalist;`.
+  - Restart the stack after editing a config: `docker compose up -d`.
 - **Docker bypasses `ufw`.** On a Linux server, a published port is opened by Docker's own firewall rules, not by `ufw`, so `ufw allow from YOUR_IP to any port 13045` does **not** restrict it. Keep `MINIMAL_BIND=127.0.0.1` and use an SSH tunnel, or restrict the port in the `DOCKER-USER` chain as in section 4c (tested).
 - **Both listen on `0.0.0.0` inside their containers** with `strict_local_host: false`, because the other containers must reach them. The compose network keeps them private.
 - **Config files are mode 644** so the container user can read them. The `config/` folder is mode 700, so other users on the host cannot get in. The files hold the server keys and the database password.
 - **The `postgres` superuser password** (`POSTGRES_PASSWORD` in `.env`) is for you. Minimal connects as `minimalist`.
 - **`docker kill` is not restarted.** Docker treats it as a manual stop. A real crash is.
-- **Trial license until 2026-12-24**, as in the other guides. Relay must run from an address on your **Relay access** list in the license portal ([README](../README.md#before-you-start-allow-your-address)). It worked from the test Mac and from the first test droplet with nothing added, probably because those addresses were already listed; on a second, new droplet Relay exited at start with a 403 until its address was added (see Troubleshooting).
+- **License end date:** see your license in the portal. Relay must run from an address on your **Relay access** list in the license portal ([README](../README.md#before-you-start-allow-your-address)). It worked from the test Mac and from the first test droplet with nothing added, probably because those addresses were already listed; on a second, new droplet Relay exited at start with a 403 until its address was added (see Troubleshooting).
 - **Not tested:** a reboot of the Mac, a connection from a second outside IP, TLS.
 
 ## 6b. Config: what differs from the vendor's `config.yml`
@@ -347,7 +359,7 @@ Relay's config differs the same way: its own server key, `license_server.url` se
 
 The MCP steps have their own guide: **[guides/mcp.md](mcp.md)**. It has the connection details first (MCP URL, port, headers, where the token is, `python3 compose/tests/mcp-proto.py info`), then how MCP is switched on, how to get a token and a session, the test script and its stages, the sample data, the Lua and Starlark modules and how to run them, the AI chat in Studio, what the test left in the Mac stack, and a troubleshooting table.
 
-In short, tested on 2026-11-01 on the Mac stack: MCP at `http://127.0.0.1:3046/minimal/mcp/rpc/v1` (loopback only, needs an access token), 115 tools, a session, governed reads and writes, a feature, five sample tables, four modules and four definitions that run them. A model key is not a Minimal setting: the AI client holds it.
+In short, tested on 2026-11-01 on the Mac stack: MCP at `http://127.0.0.1:3046/minimal/mcp/rpc/v1` (loopback only, needs an access token), 116 tools on `0.69.2` (115 on `0.62.13`, when this was tested), a session, governed reads and writes, a feature, five sample tables, four modules and four definitions that run them. A model key is not a Minimal setting: the AI client holds it.
 
 ## 7. Troubleshooting
 
@@ -361,12 +373,12 @@ Every row in this table happened on a real machine during testing. The cause col
 | `fetch-binaries.sh`: `schema/postgres.sql does not match the pinned schema` | An older or hand-copied schema is in the way | Delete `schema/postgres.sql` and run the script again. Only if you changed the pin on purpose, update the checksum |
 | `Cannot connect to the Docker daemon` (Mac) | Docker Desktop is not running | `open -a Docker`, wait about 20 seconds |
 | `permission denied … /var/run/docker.sock` (Linux) | Your user is not in the `docker` group | Prefix `docker compose` with `sudo`, or add the user to the group |
-| `Bind for 127.0.0.1:3045 failed: port is already allocated` | Another process uses the port, such as the binary stack from the Mac guide | Stop it (`local/stop.sh`), or set `MINIMAL_PORT` in `.env` and run `docker compose up -d` |
+| `Bind for 127.0.0.1:3045 failed: port is already allocated` | Another process uses the port, such as the binary stack from the Mac guide | Stop it with `local/stop.sh` only if the binary stack holds the port (`lsof -nP -iTCP:3045 -sTCP:LISTEN` names the process; if it is Docker, `stop.sh` would kill Docker Desktop), or set `MINIMAL_PORT` in `.env` and run `docker compose up -d` |
 | `setup.sh`: `.env exists` | Safety stop, see section 3 | Keep the file, or follow "Start over completely" |
 | `fetch-binaries.sh`: `does not match its pin` | The download is not the pinned file | Do not use it. Check `binary-pins.txt` and `ARTIFACT_URL` |
 | COPY error `bin/linux-…/minimal not found` during build | The binary for this CPU is missing | Run `./fetch-binaries.sh`. If you build for another platform, pass it as the argument |
 | `traces export: … dial tcp 127.0.0.1:4317` lines in the logs | The sample config has OpenTelemetry on and there is no collector | Harmless, the same as the binary flow |
-| `variable is not set. run ./setup.sh first` | `.env` is missing or incomplete | Run `./setup.sh` |
+| `required variable POSTGRES_PASSWORD is missing a value: run ./setup.sh first` (older Compose: `variable is not set`) | `.env` is missing or incomplete | Run `./setup.sh` |
 
 ## Tested environment
 
@@ -375,4 +387,4 @@ Every row in this table happened on a real machine during testing. The cause col
 - a remote Ubuntu 24.04 server (x86-64, a DigitalOcean droplet): Docker 29.1.3 (`docker.io`), Compose 2.40.3 (`docker-compose-v2`), linux-amd64 binaries
 **Versions on both:** Minimal `v0.62.13-2-g2b26815`, Relay `v0.2.3`, Postgres `18.6`, pgvector `0.8.7`, pg_cron `1.6`, schema `v0.62.13`.
 **Last tested:** 2026-11-01. Each section was run on the machine it names (the Mac for case 2, the server for cases 5 and 6); anything that was not run is marked **(not tested)**.
-**Since then, on 2026-12-03:** Minimal `v0.69.2`, Relay `v0.2.4`, schema `v0.69.2`, on the Mac only. linux-arm64: a fresh install, an upgrade from `v0.62.13` with data, and the MCP test script. linux-amd64 under emulation: a fresh install and the MCP test script. The server sections were not run again.
+**Since then, on 2026-12-03:** Minimal `v0.69.2`, Relay `v0.2.4`, schema `v0.69.2`. On the Mac, linux-arm64: a fresh install, an upgrade from `v0.62.13` with data, and the MCP test script; linux-amd64 under emulation: a fresh install and the MCP test script. On a fresh Ubuntu 24.04.5 x86-64 server: sections 4b (SSH tunnel) and 4c (public IP, one allowed address), and MCP through the tunnel. Not run there: a reboot, an upgrade of an existing server database, a connection from a second outside address.

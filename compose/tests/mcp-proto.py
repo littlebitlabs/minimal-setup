@@ -395,7 +395,7 @@ def info(st):
   Minimal API    {API}   (the Studio Server URL)
 
   Header         LB-Access-Token: <the token>        required on every MCP call
-  Header         X-Session-Id: {st.get('session_id')}   required by every tool except start_ai_session and help
+  Header         X-Session-Id: {st.get('session_id')}   optional: without it a call runs under your standing session
   Token          id {st.get('token_id')}, expires {st.get('expires_at') or 'see the token list'}; copy it to the clipboard with:
                  {copy}
   Workspace      org {st['org_id']}  project {st['project_id']}  space {st['space_id']}  (names: MCP Test Org / MCP Test Project / dev)

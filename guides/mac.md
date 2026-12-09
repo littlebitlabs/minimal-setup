@@ -18,14 +18,14 @@ Minimal Studio / curl ──► Minimal :3045 ──► Postgres :5433   (databa
 
 - A Mac with Apple silicon and Homebrew.
 - A project folder (below: `testing-minimal/`) holding:
-  - `minimal/minimal-v0.62.13-2-g2b26815/`: the Minimal binaries, `config.yml`, `checksums-sha256.txt`
-  - `minimal/minimal-db-v0.62.13/postgres.sql`: the schema (the same file is in the artifacts registry as package `minimal-schema` 0.62.13, see `guides/compose.md`)
+  - this repository's `local/` scripts
+  - `minimal/config.yml` and `Relay/build/sample/config.yml`: the sample configs that come with a Minimal and a Relay release. They come from the portal's **Downloads** page, not from the artifacts registry. Without them use the [Docker setup](compose.md), whose `setup.sh` writes both configs.
   - `minimal-license-<slug>.json`: your sealed license file
   - `minimal-license-secret-<slug>.json`: the secret that opens it. Keep it apart from the license file.
-- Both license files come from the portal, `https://license.littlebitlabs.com` → **Downloads** (sign in with Google or GitHub). Relay also comes from there.
+- Both license files come from the portal, `https://license.littlebitlabs.com` → **Downloads** (sign in with Google or GitHub). Minimal, Relay and the schema come from the artifacts registry (section 3).
 - Your Mac's public address on the **Relay access** list in the portal (`curl -4 -s https://checkip.amazonaws.com` shows it). Without it the Relay exits with `license server returned unexpected status 403`. See the [README](../README.md#before-you-start-allow-your-address).
-- Do not use the older `Relay/build` v0.0.3: it cannot read this license (see Troubleshooting 3).
-- Do not use the portal's Minimal v0.54.3: it is older than the v0.62.13 schema.
+- Take only the sample config from the old `Relay/build` folder (v0.0.3). Do not run its binary: it cannot read this license (see Troubleshooting 3). The binary comes from the registry (section 3).
+- Use the versions of section 3 together: the schema must match the Minimal version.
 
 All commands assume you start here (change the path to yours):
 
@@ -33,47 +33,56 @@ All commands assume you start here (change the path to yours):
 cd minimal-setup
 ```
 
-## 3. Get Relay and check the files
+## 3. Get the files and check them
 
-- On the portal Downloads page, pick **macOS Apple silicon** and download **Relay v0.2.3**.
-- Put `relay-v0.2.3-macos-arm64.tar.gz` in `downloads/`.
-- The page shows the archive's SHA-256. Compare it:
+Download Minimal `0.69.2`, Relay `0.2.4` and the schema into `downloads/`:
 
 ```bash
-shasum -a 256 downloads/relay-v0.2.3-macos-arm64.tar.gz
+R=https://artifacts.littlebitlabs.com/api/packages/littlebitlabs/generic
+mkdir -p downloads && cd downloads
+curl -fsSLO $R/minimal/0.69.2/minimal-v0.69.2-macos-arm64.tar.gz
+curl -fsSLO $R/relay/0.2.4/relay-v0.2.4-macos-arm64.tar.gz
+curl -fsSLO $R/minimal-schema/0.69.2/minimal-schema-v0.69.2-postgres.sql
+cd ..
 ```
 
-- Expected: `d74b5ecfbdb8e630aa5b56eeaa98a45fb63db91f32ff2256a3fb27d5033f54ae`
-- Unpack into a new folder:
+Check them. Do not use a file whose line differs:
 
 ```bash
-mkdir downloads/relay-v0.2.3 &&
-  tar -xzf downloads/relay-v0.2.3-macos-arm64.tar.gz -C downloads/relay-v0.2.3
+(cd downloads && shasum -a 256 minimal-v0.69.2-macos-arm64.tar.gz \
+  relay-v0.2.4-macos-arm64.tar.gz minimal-schema-v0.69.2-postgres.sql)
 ```
 
-- Check the Minimal files against their list; every line must say `OK`:
+- Expected, in this order:
+  - `3b7801a54eab6b530866ef8ec98b881868663d9ae71dc7f5f12fc9379d8bb5a6`
+  - `cee4a5b2e2bccadd32aec044b903eee67ec8ae88efe5d10ecc6e47c8e4436688`
+  - `7a91c2dfcc70759a5867b08f8d9db8cfc33a897e3bde94aa7d1f8af1fe180a71`
+
+Unpack into new folders:
 
 ```bash
-(cd minimal/minimal-v0.62.13-2-g2b26815 && shasum -a 256 -c checksums-sha256.txt)
+mkdir downloads/minimal-v0.69.2 downloads/relay-v0.2.4 &&
+  tar -xzf downloads/minimal-v0.69.2-macos-arm64.tar.gz -C downloads/minimal-v0.69.2 &&
+  tar -xzf downloads/relay-v0.2.4-macos-arm64.tar.gz -C downloads/relay-v0.2.4
 ```
 
-- The Relay archive holds `relay` and `relay.asc` (a signature by the Littlebit key, fingerprint `570A E584 3F5F BD9E FD07 2A23 F641 1C38 5CD8 E547`). Checking `relay.asc` needs that public key in gpg. **(not tested: the key was not in the keyring.)** Relay's own start-up banner reports the signature as verified.
+- Each archive holds the program and its signature (`.asc`, by the Littlebit key, fingerprint `570A E584 3F5F BD9E FD07 2A23 F641 1C38 5CD8 E547`). Checking a signature needs that public key in gpg. **(not tested: the key was not in the keyring.)** Relay's own start-up banner reports its signature as verified.
 
 ## 4. Allow the two binaries (macOS blocks them)
 
-- Files downloaded in a browser carry a quarantine flag. macOS then kills the program with no message (exit code 137).
+- Files downloaded in a browser carry a quarantine flag. macOS then kills the program with no message (exit code 137), or holds it behind a security prompt. Files fetched with `curl` as in section 3 carry no flag: skip this section for them.
 - Only do this for files whose checksums matched above.
 
 ```bash
-xattr -d com.apple.quarantine downloads/relay-v0.2.3/relay \
-  minimal/minimal-v0.62.13-2-g2b26815/mac/minimal-darwin-arm64
+xattr -d com.apple.quarantine downloads/relay-v0.2.4/relay \
+  downloads/minimal-v0.69.2/minimal
 ```
 
 - Check that both start and print their options (no output from the first command means the flag is gone):
 
 ```bash
-xattr -l downloads/relay-v0.2.3/relay | grep quarantine
-downloads/relay-v0.2.3/relay -h
+xattr -l downloads/relay-v0.2.4/relay | grep quarantine
+downloads/relay-v0.2.4/relay -h
 ```
 
 ## 5. Postgres
@@ -98,16 +107,18 @@ local/setup-local-db.sh
   - sets `LC_ALL=en_US.UTF-8`, which Postgres 18 needs on macOS (Troubleshooting 7)
   - creates the role `minimalist` with a random password, saved in `local/.minimalist.pw` (mode 600)
   - creates the database `minimal` owned by `minimalist`, and the three extensions as superuser
-  - loads `postgres.sql` as `minimalist`
+  - loads the schema file of section 3 as `minimalist`
 - It ends with `ready: postgres on 127.0.0.1:5433, database minimal, role minimalist`.
 - Check it (expect `40`, then two cron jobs, then the extensions):
 
 ```bash
-PSQL="/opt/homebrew/opt/postgresql@18/bin/psql \
-  -h $PWD/local/pgsock -p 5433 -U minimalist -d minimal -Atc"
-$PSQL "select count(*) from information_schema.tables where table_schema='public'"
-$PSQL "select jobname, schedule from cron.job"
-$PSQL "select extname||' '||extversion from pg_extension order by 1"
+q() {
+  /opt/homebrew/opt/postgresql@18/bin/psql -h "$PWD/local/pgsock" -p 5433 \
+    -U minimalist -d minimal -Atc "$1"
+}
+q "select count(*) from information_schema.tables where table_schema='public'"
+q "select jobname, schedule from cron.job"
+q "select extname||' '||extversion from pg_extension order by 1"
 ```
 
 - The schema file never creates the database or the role (it refers to a `postgres_bootstrap.sql` that is not shipped), so the script does that part.
@@ -150,7 +161,7 @@ license_server:
 
 ```bash
 KEY="minimal_$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-56)"
-cp ../minimal/minimal-v0.62.13-2-g2b26815/config.yml minimal.yml
+cp ../minimal/config.yml minimal.yml
 sed -i '' \
   -e "s#^  password: '.*'#  password: '$(cat .minimalist.pw)'#" \
   -e "s#server_key: \".*\"#server_key: \"$KEY\"#" \
@@ -180,13 +191,16 @@ local/stop.sh       # Minimal, Relay, then Postgres
 
 - `start.sh` reads `LICENSE_SECRET` from `minimal-license-secret-<slug>.json` into the environment of Relay and Minimal. It is never written to a config file. Only Minimal gets `MINIMAL_ENCRYPTION_KEY`.
 - Logs: `local/relay.log`, `local/minimal.log`, `local/postgres.log`.
+- `stop.sh` waits for Minimal to report its usage before it stops Relay, so it can take 15 seconds or so.
+- `local/setup-local-db.sh` passes the new database password on the `psql` command line, so other users on the Mac can see it in `ps` while it runs. Run it only on a machine you alone use.
+- **Do not run `stop.sh` while the Docker stack is up.** It kills whatever listens on ports 3045 and 3099, and with Docker that is Docker Desktop's own backend. Stop the Docker stack with `docker compose down` instead, and use `stop.sh` only for the binary stack started by `start.sh`.
 - Check that it works:
 
 ```bash
 curl http://127.0.0.1:3045/minimal/proof/v1/ping          # expect: "message":"pong"
 curl -i http://127.0.0.1:3099/system/health                           # HTTP/1.1 200 OK
 lsof -nP -iTCP:3045 -iTCP:3099 -iTCP:5433 -sTCP:LISTEN                # three listeners
-lsof -nP -iTCP -sTCP:ESTABLISHED | grep minimal-d         # Minimal holds :5433 and :3099
+lsof -nP -iTCP -sTCP:ESTABLISHED | grep '^minimal '       # Minimal holds :5433 and :3099
 ```
 
 - The last line is the proof that Minimal reached Relay and Postgres. Relay writes no request lines to its log, and the `/debug/*` pages refuse access even with the server key.
@@ -226,7 +240,7 @@ Minimal Studio is Littlebit's web UI for Minimal, released separately. These ste
 
 ## 9. Things to know
 
-- **Trial:** the license is a trial until 2026-12-24. You may connect production databases to evaluate, not serve production traffic. Requests count against your balance once Minimal starts.
+- **Trial:** the portal shows your license's end date. A trial may connect production databases to evaluate, not serve production traffic. Requests count against your balance once Minimal starts.
 - **Relay access list:** the Relay must run from an address on your **Relay access** list in the portal (see the [README](../README.md#before-you-start-allow-your-address)). It worked from the test Mac with nothing added, probably because its address was already listed; a new address is refused until it is added.
 - **Known issue, local socket:** `setup-local-db.sh` creates the Postgres socket folder `local/pgsock` with default permissions and sets `--auth-local=trust`, so on a shared Mac another user could connect as the database superuser through the socket. Fine on a personal Mac. A fix (not applied): `mkdir -m 700` for the folder and `unix_socket_permissions = 0700` in the Postgres config.
 - **Three names that look alike:**
@@ -242,6 +256,7 @@ Minimal Studio is Littlebit's web UI for Minimal, released separately. These ste
 | Database password | `local/.minimalist.pw` and `local/minimal.yml` | generated by the setup script |
 | Server keys | `local/relay.yml`, `local/minimal.yml` | generated; Studio's Admin tab needs Minimal's |
 
+- **Upgrading an install made with `0.62.13`:** Minimal runs no migrations when it starts. Stop it, run the upgrade SQL listed in [compose.md section 5](compose.md) against the `minimal` database as `minimalist`, then start the new program **(not tested without Docker)**. Keep `local/.env.local`: the stored data needs the same key.
 - The local database holds test data from these steps (org `stt`, a project, space `dev`, feature `insight`, a permission template, an app). Remove it for a clean start.
 
 ## 10. Troubleshooting
@@ -252,10 +267,10 @@ All of these happened on the test Mac, and macOS causes the strangest ones — t
 | --- | --- | --- | --- |
 | 1 | A binary dies at once with exit 137 and no message | macOS quarantine flag on a browser download (the files are unsigned, not notarized) | Section 4: `xattr -d com.apple.quarantine <file>`. Extracting an archive keeps the flag, so clear it on the extracted binary. Running it twice prints "No such xattr", which is harmless. |
 | 2 | `Operation not permitted` when copying from `~/Downloads` | macOS privacy protection blocks some apps and terminals from that folder | Copy the file in Finder or from the Terminal app, or allow the app under System Settings → Privacy & Security → Files and Folders |
-| 3 | Relay panics: `interface conversion: interface {} is float64, not string` (`config/init.go`) | The license file is the newer v2 format (`v`, `kdf`, `salt`, `nonce`, `blob`). Relay v0.0.3 only reads the older format | Use Relay v0.2.3 from the portal |
+| 3 | Relay panics: `interface conversion: interface {} is float64, not string` (`config/init.go`) | The license file is the newer v2 format (`v`, `kdf`, `salt`, `nonce`, `blob`). Relay v0.0.3 only reads the older format | Use Relay `v0.2.4` (section 3) |
 | 4 | Relay panics: `failed to reach license server … localhost:7077/attest/v1/identity: connection refused` | The sample config points at a license server on your own machine | Set `license_server.url: https://relay.license.littlebitlabs.com` |
 | 5 | `relay -v` panics with `interface {} is nil, not string` (v0.0.3 only) | Missing version info in that build | Ignore; the start-up banner shows the version |
-| 6 | (not seen, because it was installed first) loading `postgres.sql` without `pg_cron` | The schema runs `CREATE EXTENSION pg_cron` and `cron.schedule(...)`, so it is a hard requirement | `brew install pg_cron`, and `shared_preload_libraries = 'pg_cron'` (the setup script sets it) |
+| 6 | (not seen, because it was installed first) loading the schema without `pg_cron` | The schema runs `CREATE EXTENSION pg_cron` and `cron.schedule(...)`, so it is a hard requirement | `brew install pg_cron`, and `shared_preload_libraries = 'pg_cron'` (the setup script sets it) |
 | 7 | Postgres 18 will not start: `FATAL: postmaster became multithreaded during startup`, hint to set `LC_ALL` | No valid locale in the environment | `export LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8` before `initdb` and `pg_ctl` (the scripts do this). The Studio testing session fixed the same error with `initdb --locale=C`. |
 | 8 | Minimal will not start: `config.yml still defines definition_store.encrypt_database, which was removed` | That setting is gone; encryption is always on | Delete the line. Keep `encryption_key_source: env` and set `MINIMAL_ENCRYPTION_KEY` (section 6). On a database that already has data, the same key must be used. |
 | 9 | `database "minimal" does not exist` in `postgres.log`, once | pg_cron's launcher started before the database was created | None. It retries and logs `pg_cron scheduler started`. |
@@ -267,10 +282,11 @@ All of these happened on the test Mac, and macOS causes the strangest ones — t
 
 ## 11. Next
 
-The droplet (remote server) guide follows the same order, with Linux binaries and a public hostname for Relay. Not written yet.
+The droplet (remote server) guide, [droplet.md](droplet.md), follows the same order, with Linux binaries and a public hostname for Relay.
 
 ## Tested environment
 
 **Tested on:** a Mac (Apple Silicon, macOS 15.7) with Homebrew.
 **Versions:** Minimal `v0.62.13-2-g2b26815`, Relay `v0.2.3`, Postgres `18.6`, schema `v0.62.13`.
 **Last tested:** 2026-10-31. Every command below was run; anything that was not is marked **(not tested)**.
+**Since then, on 2026-12-03:** Minimal `0.69.2`, Relay `0.2.4` and schema `0.69.2` on a Mac: sections 3, 5, 6 and 7 as written, downloading from the registry, with a stop and a start again. The MCP test script passed in an earlier run the same day. Not run: the Studio screens of section 8.

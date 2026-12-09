@@ -4,7 +4,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-SCHEMA="$HERE/../minimal/minimal-db-v0.62.13/postgres.sql"
+SCHEMA="$HERE/../downloads/minimal-schema-v0.69.2-postgres.sql"
 PGBIN=/opt/homebrew/opt/postgresql@18/bin
 DATA="$HERE/pgdata"
 SOCK="$HERE/pgsock"

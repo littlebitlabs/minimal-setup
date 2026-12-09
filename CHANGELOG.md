@@ -2,6 +2,30 @@
 
 Keep a Changelog format (https://keepachangelog.com).
 
+## [0.3.3] - 2026-12-09
+### Fixed
+- `compose/fetch-binaries.sh` kept an old `minimal` or `relay` binary after a pin change, so a Minimal older than the pin could stay and refuse the new config. Each binary now records its pin in a `.pin` file, and a change re-fetches it. A `schema/postgres.sql` from an older release still stops the script: delete it to fetch the pinned one.
+- `compose/setup.sh` failed with "not found" when the licence paths were relative and the script ran from another folder. It now resolves them first.
+- `local/start.sh` started Relay and Minimal with an empty `LICENSE_SECRET` when the secret file could not be read. It now stops.
+### Changed
+- The guides warn that Minimal trusts the user and role headers of any caller that reaches port 3045, and that two copies of the kit on one Docker engine need their own project name (`docker compose -p <name>`).
+- The guides list the defaults to tighten before sharing a stack (token expiry, CORS, debug settings, who can open the `minimal` database) and warn that `local/stop.sh` stops whatever holds ports 3045 and 3099, which with Docker is Docker Desktop.
+- Smaller guide fixes: the Minimal API port in the MCP guide, the Compose error text, the `employees` row count, the tool count, the droplet guide link in the Mac guide, and the licence end date (see your licence in the portal).
+
+## [0.3.2] - 2026-12-07
+### Added
+- Three architecture diagrams: the whole picture, the install in five steps and one AI agent call. They are in the README, `guides/compose.md` and `guides/mcp.md`.
+### Changed
+- The guides without Docker (`guides/mac.md`, `guides/droplet.md`) and `local/*.sh` use Minimal `0.69.2`, Relay `0.2.4` and the `0.69.2` schema, downloaded from the artifacts registry into `downloads/`. On a Mac, sections 3 and 5 to 7 of the Mac guide were run as written; of the server guide, section 3 was run and its server commands were not.
+- The README and the setup skill say that every access token is admitted on the MCP port.
+- The MCP guide and the setup skill say how to run the test script on a server where Docker needs `sudo`.
+- "Tested" notes now include the Ubuntu 24.04 server runs and MCP through an SSH tunnel.
+### Fixed
+- **`guides/compose.md` section 4b copied all of root's `authorized_keys` to the `deploy` user.** It now sends only your own public key. If you followed the old step, check `/home/deploy/.ssh/authorized_keys` on your server and remove keys that should not be there.
+- `guides/mcp.md` and the test script said a tool call without `X-Session-Id` is refused. On `0.69.2` it runs under your standing session.
+- The database check block in `guides/mac.md` section 5 failed in zsh, the default Mac shell.
+- `local/stop.sh` stopped Relay at the same time as Minimal, so Minimal could not report its usage. It now waits for Minimal to exit first.
+
 ## [0.3.0] - 2026-12-03
 ### Added
 - "Demo" section in the README: a clickable video thumbnail linking to https://youtu.be/IcEju2D_gfY.

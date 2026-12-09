@@ -26,10 +26,13 @@ SHA=$(command -v sha256sum >/dev/null 2>&1 && echo "sha256sum" || echo "shasum -
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
+# pin <component> <platform>: print the pinned "version file sha256" (empty when there is none)
+pin() { awk -v c="$1" -v p="$2" '$1 == c && $3 == p { print $2, $4, $5 }' binary-pins.txt; }
+
 # fetch <component> <platform>: download into $TMP, check the pin; leaves $ver and $file set
 fetch() {
   c=$1; p=$2
-  set -- $(awk -v c="$c" -v p="$p" '$1 == c && $3 == p { print $2, $4, $5 }' binary-pins.txt)
+  set -- $(pin "$c" "$p")
   [ $# -eq 3 ] || { echo "FATAL: binary-pins.txt has no entry for $c on $p" >&2; exit 1; }
   ver=$1; file=$2; want=$3
   curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --max-redirs 3 \
@@ -38,12 +41,16 @@ fetch() {
   [ "$got" = "$want" ] || { echo "FATAL: $file does not match its pin (got $got)" >&2; exit 1; }
 }
 
+# <c>/bin/<platform>/<c>.pin records the pin line of the installed binary; a pin change re-fetches it
 for c in minimal relay; do
-  if [ -x "$c/bin/$P/$c" ]; then echo "$c: already in $c/bin/$P"; continue; fi
+  if [ -x "$c/bin/$P/$c" ] && [ "$(cat "$c/bin/$P/$c.pin" 2>/dev/null)" = "$(pin "$c" "$P")" ]; then
+    echo "$c: already in $c/bin/$P"; continue
+  fi
   fetch "$c" "$P"
   tar -xzf "$TMP/$file" -C "$TMP" "$c"
   mkdir -p "$c/bin/$P"
   install -m 755 "$TMP/$c" "$c/bin/$P/$c"
+  pin "$c" "$P" > "$c/bin/$P/$c.pin"
   echo "$c $ver: installed in $c/bin/$P"
 done
 
