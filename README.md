@@ -138,6 +138,12 @@ Then continue with the quick start above from `./setup.sh`. On Linux use `sha256
 - The Minimal and Relay binaries and the database schema. `compose/fetch-binaries.sh` downloads them from the public Littlebit artifacts registry and refuses anything that does not match `compose/binary-pins.txt`. The non-Docker guides use the portal downloads.
 - Your license files. Keep the secret file out of git. `.gitignore` already ignores the generated configs, `.env` and state files.
 
+## From our blog
+
+- [Run Minimal yourself: three containers, five commands](https://littlebitlabs.github.io/agents-vs-databases/posts/minimal-setup-quick-start/)
+- [Deploy Minimal, add sign-in, build a backend](https://littlebitlabs.github.io/agents-vs-databases/posts/deploy-minimal-add-sign-in-build-a-backend/)
+- [All posts: Agents vs Databases](https://littlebitlabs.github.io/agents-vs-databases/)
+
 ## License
 
 There is no open-source license in this repository. Your use of Minimal, the license relay and the files here is governed by your Minimal license agreement with Littlebit Labs, the [Terms of Service](https://littlebitlabs.com/company/terms), the [Privacy Policy](https://littlebitlabs.com/company/privacy) and the [Consent Notice](https://littlebitlabs.com/company/consent-notice). You get your license files from the [license portal](https://license.littlebitlabs.com). [NOTICE.md](NOTICE.md) lists what this repo does not license and the third-party software it pulls in.
